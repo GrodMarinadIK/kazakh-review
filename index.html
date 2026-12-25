@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Сөздерді тексеру</title>
+<style>
+  :root { color-scheme: light dark; --line: #8885; --accent: #2563eb; }
+  body { font: 17px/1.5 system-ui, sans-serif; max-width: 34rem; margin: 0 auto; padding: 1rem; }
+  h1 { font-size: 2rem; margin: .25rem 0; }
+  .muted { opacity: .65; font-size: .9rem; }
+  .card { border: 1px solid var(--line); border-radius: 14px; padding: 1rem; margin: .75rem 0; }
+  .label { opacity: .65; font-size: .8rem; margin-top: .75rem; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+  button { font: inherit; padding: .7rem .5rem; border-radius: 10px; border: 1px solid var(--line);
+           background: transparent; color: inherit; cursor: pointer; }
+  button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .35; cursor: default; }
+  textarea { box-sizing: border-box; width: 100%; font: inherit; border-radius: 10px;
+             border: 1px solid var(--line); padding: .6rem; background: transparent; color: inherit; }
+  .row { display: flex; gap: .5rem; margin-top: .75rem; }
+  .row button { flex: 1; }
+  progress { width: 100%; }
+</style>
+</head>
+<body>
+<p class="muted">Бұл анықтамалар мен мысалдарды жасанды интеллект жазған, қате болуы мүмкін.
+Әр сөзге бір батырманы басыңыз. Жауаптар осы телефонда сақталады.
+Соңында төмендегі «Жіберу» батырмасын басыңыз.</p>
+<progress id="bar" value="0"></progress>
+<div class="muted" id="count"></div>
+
+<div class="card">
+  <h1 id="word"></h1>
+  <div class="label">Анықтамасы</div><div id="definition"></div>
+  <div class="label">Мысал</div><div id="example"></div>
+</div>
+
+<div class="grid" id="verdicts"></div>
+<p class="label">Дұрыс нұсқасы немесе түсініктеме (міндетті емес)</p>
+<textarea id="note" rows="3"></textarea>
+<div class="row">
+  <button id="prev">← Артқа</button>
+  <button id="next">Келесі →</button>
+</div>
+<div class="row">
+  <button id="todo">Белгіленбегенге өту</button>
+</div>
+<div class="row">
+  <button id="share">Жіберу</button>
+  <button id="save">Файл етіп сақтау</button>
+</div>
+<p class="muted" id="status" role="status"></p>
+
+<script>
+const WORDS = [{"lemma": "мен", "definition": "Сөйлеушінің өзін көрсететін есімдік.", "example": "Мен кітап оқып отырмын."}, {"lemma": "ол", "definition": "Сөйлеуші мен тыңдаушыдан басқа жақты көрсететін есімдік.", "example": "Ол мектепке бара жатыр."}, {"lemma": "жоқ", "definition": "Бар еместігін, табылмайтынын білдіретін сөз.", "example": "Бүгін үй нан жоқ."}, {"lemma": "сен", "definition": "Тыңдаушы жақты көрсететін есімдік.", "example": "Сен қайда барасың?"}, {"lemma": "не", "definition": "Заттың атауын, сипатын сұрау үшін қолданылатын есімдік.", "example": "Бұл не?"}, {"lemma": "бұл", "definition": "Жақын тұрған затты не құбылысты көрсететін есімдік.", "example": "Бұл – менің інім."}, {"lemma": "керек", "definition": "Қажетті, маңызды нәрсе.", "example": "Маған көмек керек."}, {"lemma": "ма", "definition": "Сұрау мағынасын білдіретін көмекші сөз.", "example": "Келдің бе әлде әлі келмедің бе?"}, {"lemma": "жақсы", "definition": "Сапасы жоғары, оңды, көңілге қонымды қасиет.", "example": "Бұл жақсы кітап."}, {"lemma": "иә", "definition": "Көндігуді, келісуді немесе растауды білдіретін сөз.", "example": "Иә, мен келісемін."}, {"lemma": "сіз", "definition": "Екінші жақтағы сыпайы қаратпа сөз, сыпайы түрдегі есімдік.", "example": "Сіз қай қаладан боласыз?"}, {"lemma": "біз", "definition": "Бірінші жақтағы көптік түрдегі жіктеу есімдігі.", "example": "Біз ертең сапарға шығамыз."}, {"lemma": "деу", "definition": "Бір нәрсені айту, сөйлеу немесе пікір білдіру.", "example": "Ол маған шындықты айт деді."}, {"lemma": "ғой", "definition": "Сөйлемге сенімділік немесе айқындық мағынасын үстейтін демеулік.", "example": "Бұл кітапты бәріміз оқыдық қой."}, {"lemma": "жату", "definition": "Көлденең күйде болу немесе қимылдың созылыңқы түрін білдіретін көмекші етістік.", "example": "Кітап үстелдің үстінде жатыр."}, {"lemma": "енді", "definition": "Қазіргі сәттен бастап немесе одан кейінгі уақытта.", "example": "Енді не істейміз?"}, {"lemma": "үшін", "definition": "Себепті немесе мақсатты білдіретін шылау.", "example": "Бұл сыйлық сіз үшін."}, {"lemma": "олар", "definition": "Үшінші жақтағы көптік түрдегі жіктеу есімдігі.", "example": "Олар жарысқа қатысып жатыр."}, {"lemma": "бір", "definition": "Ең кіші санақ саны немесе белгісіздікті білдіретін сөз.", "example": "Маған бір алма беріңізші."}, {"lemma": "да", "definition": "Сөздер мен сөйлемдерді өзара байланыстыратын ыңғайлас мәндегі жалғаулық.", "example": "Әсет те бұл жұмысқа келді."}, {"lemma": "бірақ", "definition": "Қарама-қарсы мағынадағы сөйлемдерді немесе сөздерді байланыстыратын шылау.", "example": "Ол келді, бірақ кешігіп қалды."}, {"lemma": "қайда", "definition": "Мекенді, бағытты білдіретін сұрау есімдігі не үстеу.", "example": "Сен қайда барасың?"}, {"lemma": "неге", "definition": "Себепті сұрайтын сұрау үстеуі.", "example": "Неге кешіктің?"}, {"lemma": "осында", "definition": "Дәл осы жерде деген мағынаны білдіретін мекен үстеуі.", "example": "Кітапты осында қалдыр."}, {"lemma": "доктор", "definition": "Жоғары білімді медицина қызметкері, дәрігер.", "example": "Науқас докторға қаралды."}, {"lemma": "мына", "definition": "Жақын тұрған затты нұсқап көрсететін сілтеу есімдігі.", "example": "Мына кітап өте қызық."}, {"lemma": "тек", "definition": "Бір нәрсені шектеп, басқасын жоққа шығаратын мәнді білдіретін сөз.", "example": "Мен тек шындықты айттым."}, {"lemma": "бәрі", "definition": "Барлық зат немесе адамдар жиынтығын білдіретін жалпылау есімдігі.", "example": "Үйге бәрі жиналды."}, {"lemma": "дұрыс", "definition": "Қатесі жоқ, дעי, шындыққа сай.", "example": "Бұл есеп дұрыс шығарылған."}, {"lemma": "сол", "definition": "Алыстағы затты немесе бұрын аталған нәрсені нұсқайтын сілтеу есімдігі.", "example": "Сол адам маған жолықты."}, {"lemma": "мүмкін", "definition": "Жүзеге асуға немесе орындалуға тиісті жағдайы бар.", "example": "Мүмкін жағдайды қарастыру керек."}, {"lemma": "және", "definition": "Біртекті мүшелерді немесе сөйлемдерді өзара байланыстыратын шылау.", "example": "Ағасы және інісі келді."}, {"lemma": "тағы", "definition": "Бұрынғы болған әрекеттің қайталанатынын білдіретін сөз.", "example": "Тағы бір рет айтып жіберіңізші."}, {"lemma": "жұмыс", "definition": "Адамның белгілі бір мақсатпен атқаратын еңбегі, ісі.", "example": "Бүгін жұмыс көп."}, {"lemma": "басқа", "definition": "Бұрынғыдан өзге, бөлек немесе өзге біреу.", "example": "Басқа жолды таңдайық."}, {"lemma": "егер", "definition": "Шартты бағынысты сөйлемді бастап келетін шылау.", "example": "Егер уақыт болса, келіңіз."}, {"lemma": "осы", "definition": "Сөйлеушіге жақын тұрған затты немесе құбылысты көрсететін есімдік.", "example": "Осы кітапты оқы."}, {"lemma": "өтіну", "definition": "Біреуден бір нәрсені кішіпейілділікпен сұрауды білдіретін сөз.", "example": "Маған көмектесіңізші, өтінемін."}, {"lemma": "міне", "definition": "Бір нәрсені көрсету немесе назар аудару мақсатында қолданылатын сөз.", "example": "Міне, сіздің кітабыңыз."}, {"lemma": "президент", "definition": "Мемлекеттің басшысы, жоғары лауазымды тұлға.", "example": "Президент жарлыққа қол қойды."}, {"lemma": "тұру", "definition": "Орын ауыстырмай, тік қалпында болу.", "example": "Бала терезе алдында тұр."}, {"lemma": "қазір", "definition": "Осы уақытта, дәл қазіргі сәтте.", "example": "Мен қазір үйге бара жатырмын."}, {"lemma": "өте", "definition": "Белгілі бір сапаның немесе әрекеттің шектен тыс жоғары екенін білдіреді.", "example": "Бүгін ауа райы өте жақсы."}, {"lemma": "ештеңе", "definition": "Қандай да бір заттың немесе құбылыстың жоқтығын білдіреді.", "example": "Бұл жерде ештеңе жоқ."}, {"lemma": "кім", "definition": "Адамның атын, жеке басын анықтау үшін қолданылатын сұрау есімдігі.", "example": "Есікті қағып тұрған кім?"}, {"lemma": "сияқты", "definition": "Бір заттың немесе құбылыстың басқасына ұқсастығын көрсетеді.", "example": "Бүгін жауын жауатын сияқты."}, {"lemma": "қалай", "definition": "Іс-әрекеттің түрін, тәсілін немесе жағдайды сұрау үшін қолданылады.", "example": "Жұмысыңыз қалай?"}, {"lemma": "шығар", "definition": "Іс-әрекеттің немесе жағдайдың болуы мүмкін екенін болжау мағынасында қолданылады.", "example": "Ол ертең келіп қалар."}, {"lemma": "жарайды", "definition": "Келісімді, мақұлдауды немесе көндігуді білдіреді.", "example": "Жарайды, мен көмектесемін."}, {"lemma": "алып", "definition": "Өте үлкен, зор, көлемді.", "example": "Тау басында алып ағаштар өседі."}, {"lemma": "ше", "definition": "Ойды басқа пікірмен салыстыруды немесе шектеуді білдіретін шылау.", "example": "Менің ше, бұл дұрыс шешім."}, {"lemma": "сәлем", "definition": "Амандасу, есендік сұрау мағынасындағы сөз.", "example": "Үй ішіне сәлем берді."}, {"lemma": "жүру", "definition": "Аяқпен басып орын ауыстыру, қозғалу.", "example": "Бала жақсы жүре бастады."}, {"lemma": "шын", "definition": "Өтірік емес, өмірде болған нақты нәрсе, ақиқат.", "example": "Бұл – шын сөз."}, {"lemma": "туралы", "definition": "Бір нәрсе жайында, хақында екенін білдіретін көмекші сөз.", "example": "Кітап табиғат туралы."}, {"lemma": "сонда", "definition": "Осыған орай, соның нәтижесінде деген мағынаны білдіретін салағаластырушы шылау.", "example": "Қыйын болса, сонда барма."}, {"lemma": "мырза", "definition": "Ер адамға сыпайылап қарата айтылатын немесе жоғары мәртебелі кісіні білдіретін атау.", "example": "Мұнда мырзалар отыр."}, {"lemma": "тірі", "definition": "Өмірі бар, өлі емес.", "example": "Малдың бәрі тірі."}, {"lemma": "деген", "definition": "Бір заттың атын не мағынасын түсіндіру үшін қолданылатын септеулік мәндегі сөз.", "example": "Абай деген ақын бар."}, {"lemma": "онда", "definition": "Белгілі бір орынды, мекенді көрсетіп тұрған орын мағынасындағы сөз.", "example": "Онда ауа райы жақсы."}, {"lemma": "жаңа", "definition": "Бұрын болмаған, жасалып не алынып жатқан зат.", "example": "Ол жаңа көлік сатып алды."}, {"lemma": "қой", "definition": "Мүйізсіз не мүйізді ұсақ мал түрі.", "example": "Жайылымда қой жайылып жүр."}, {"lemma": "әй", "definition": "Біреудің назарын аудару немесе тыю мақсатында айтылатын одағай сөз.", "example": "Әй, бері қарашы!"}, {"lemma": "қайырлы", "definition": "Жақсылық әкелетін, берекелі, сәтті.", "example": "Қайырлы таң!"}, {"lemma": "бірге", "definition": "Ортақтасып, қатар, бір мезгілде.", "example": "Біз жұмысқа бірге барамыз."}, {"lemma": "қан", "definition": "Адам мен жануарлардың тамырында ағатын қызыл түсті сұйық ұлпа.", "example": "Жарадан қан ақты."}, {"lemma": "қатты", "definition": "Оңай езілмейтін, берік, жұмсақ емес.", "example": "Бұл жердің топырағы қатты."}, {"lemma": "тым", "definition": "Белгілі бір сын-сипаттың немесе әрекеттің шамадан тыс асып кеткенін білдіретін сөз.", "example": "Бүгін ауа райы тым ыстық."}, {"lemma": "себебі", "definition": "Бір оқиғаның немесе істің не себепті болғанын түсіндіру үшін қолданылатын шылау.", "example": "Мен қуандым, себебі емтиханнан өттім."}, {"lemma": "таң", "definition": "Күн шығар алдындағы бозара бастаған мезгіл.", "example": "Таң асты."}, {"lemma": "келген", "definition": "Келген адам немесе нәрсе.", "example": "Келген қонақтарды төрге оздырды."}, {"lemma": "өз", "definition": "Біреудің жеке өзін немесе заттың өзін көрсететін есімдік.", "example": "Өз үйім – өлең төсегім."}, {"lemma": "тіпті", "definition": "Мүлде, тіпті де, аса жоғары дәрежеде.", "example": "Ол бұл туралы тіпті ойланған жоқ."}, {"lemma": "бірдеңе", "definition": "Атауы нақты белгісіз зат немесе құбылыс.", "example": "Маған бірдеңе айтқың келді ме?"}, {"lemma": "қол", "definition": "Адамның иықтан басталатын ұшына дейінгі мүшесі.", "example": "Баланың қолы жылы екен."}, {"lemma": "амин", "definition": "Дға-тілек бітіргенде айтылатын сөз.", "example": "Бата жасалып, амин делінді."}, {"lemma": "бері", "definition": "Белгілі бір уақыттан бастап қазірге дейін.", "example": "Олар келгенден бері үш күн өтті."}, {"lemma": "қайта", "definition": "Істі, әрекетті екінші рет қайталап істеу.", "example": "Бәрін басынан қайта бастайық."}, {"lemma": "мынау", "definition": "Жақын тұрған затты нұсқап көрсететін есімдік.", "example": "Мынау маған қатты ұнады."}, {"lemma": "ең", "definition": "Сапа немесе мөлшердің жоғары шегін көрсететін күшейткіш сөз.", "example": "Бұл – ең биік тау."}, {"lemma": "қандай", "definition": "Заттың белгісін, сапасын сұрайтын сұрау есімдігі.", "example": "Қандай кітап оқығың келеді?"}, {"lemma": "апа", "definition": "Үлкен әйел адамға, анаға немесе туысқан үлкен қызға айтылатын сыпайы сөз.", "example": "Апам маған дәмді бауырсақ пісірді."}, {"lemma": "көп", "definition": "Мөлшері, саны жағынан мол, артық.", "example": "Бұл жерде көп адам жиналды."}, {"lemma": "қажет", "definition": "Адамға өте қажетті нәрсе, мұқтаждық.", "example": "Маған көмек қажет."}, {"lemma": "мұнда", "definition": "Осы жерде, осы маңда.", "example": "Мұнда отырыңыз."}, {"lemma": "нәрсе", "definition": "Зат, дүние, объект.", "example": "Үстел үстінде бір нәрсе жатыр."}, {"lemma": "үлкен", "definition": "Көлемі, мөлшері жағынан шағын емес, орташадан артық.", "example": "Біздің үлкен үйіміз бар."}, {"lemma": "әрине", "definition": "Сөздің растығын, шын екенін растайтын мақұлдау мәніндегі сөз.", "example": "Әрине, мен сізге көмектесемін."}, {"lemma": "кешірім", "definition": "Істеген қателігі немесе айыбы үшін кешіруді өтіну.", "example": "Мен сізден кешірім сұраймын."}, {"lemma": "ешкім", "definition": "Бірде-бір адам, ешбір тұлға.", "example": "Бұл сырды ешкім білмеуі керек."}, {"lemma": "бүгін", "definition": "Қазіргі күн, осы күн.", "example": "Бүгін ауа райы өте жақсы."}, {"lemma": "тиіс", "definition": "Біреуге міндетті немесе қажет болатын нәрсе.", "example": "Әрбір азамат заңды сақтауға тиіс."}, {"lemma": "уәде", "definition": "Біреуге берілген сөз, міндеттеме.", "example": "Ол берген уәдесінде тұрды."}, {"lemma": "сендер", "definition": "Көптік түрдегі екінші жақ есімдігі.", "example": "Сендер қай жакқа бара жатырсыңдар?"}, {"lemma": "қарай", "definition": "Бір бағытқа немесе уақыт межесіне қатысты септік жалғауымен қолданылатын сөз.", "example": "Ол терезеге қарай қарады."}, {"lemma": "дене", "definition": "Адамның немесе жануардың физикалық бітімі, тұрқы.", "example": "Салауатты өмір салты дене шынықтырудан басталады."}, {"lemma": "соң", "definition": "Уақыт немесе орын ретінде кейін, артынан деген мағынаны білдіреді.", "example": "Сабақтан соң үйге қайттық."}, {"lemma": "кейін", "definition": "Уақыт жағынан соңырақ, артынан.", "example": "Біраз уақыт кейін ол қайта келді."}, {"lemma": "тез", "definition": "Жылдам, шапшаң.", "example": "Біз тез шешім қабылдауымыз керек."}, {"lemma": "тарту", "definition": "Өзіне қарай күш салу, тартылу.", "example": "Есікті өзіңе қарай тарт."}];
+const VERDICTS = ['Дұрыс', 'Мұндай сөз жоқ / бастапқы тұлға емес', 'Анықтамасы қате',
+  'Мысалда грамматикалық қате', 'Мысал табиғи емес', 'Басқа қате'];
+const KEY = 'review-pilot-v2';
+const $ = id => document.getElementById(id);
+
+let answers = {};
+try { answers = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+let at = 0;
+
+function store() {
+  try { localStorage.setItem(KEY, JSON.stringify(answers)); }
+  catch (e) { $('status').textContent = 'Сақталмады: бетті жаппай, жауаптарды жіберіңіз.'; }
+}
+function answer() { return answers[at] || (answers[at] = {}); }
+function done() { return Object.values(answers).filter(a => a.code !== undefined).length; }
+
+VERDICTS.forEach((text, code) => {
+  const button = document.createElement('button');
+  button.textContent = text;
+  button.onclick = () => { answer().code = code; store(); render(); };
+  $('verdicts').appendChild(button);
+});
+
+function render() {
+  const w = WORDS[at];
+  $('word').textContent = w.lemma;
+  $('definition').textContent = w.definition;
+  $('example').textContent = w.example;
+  const current = answers[at] || {};
+  [...$('verdicts').children].forEach((b, code) => b.setAttribute('aria-pressed', current.code === code));
+  $('note').value = current.note || '';
+  $('bar').max = WORDS.length;
+  $('bar').value = done();
+  $('count').textContent = `${at + 1} / ${WORDS.length} · белгіленгені: ${done()}`;
+  $('prev').disabled = at === 0;
+  $('next').disabled = at === WORDS.length - 1;
+}
+
+function go(index) { at = index; render(); window.scrollTo(0, 0); }
+$('note').oninput = () => { answer().note = $('note').value; store(); };
+$('prev').onclick = () => go(at - 1);
+$('next').onclick = () => go(at + 1);
+$('todo').onclick = () => {
+  const i = WORDS.findIndex((_, n) => answers[n]?.code === undefined);
+  if (i < 0) $('status').textContent = 'Барлық сөз белгіленді.';
+  else go(i);
+};
+
+function report() {
+  const clean = text => String(text || '').replace(/[;\r\n]+/g, ' ');
+  const lines = WORDS.map((w, i) => ({ w, i, a: answers[i] }))
+    .filter(x => x.a && (x.a.code !== undefined || x.a.note))
+    .map(x => [x.i + 1, x.w.lemma, x.a.code ?? '', clean(x.a.note)].join(';'));
+  return ['№;сөз;код;түсініктеме', ...lines].join('\n');
+}
+function download() {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob(['\ufeff' + report()], { type: 'text/csv' }));
+  link.download = 'tekseru.csv';
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+$('save').onclick = download;
+$('share').onclick = async () => {
+  try {
+    if (navigator.share) { await navigator.share({ text: report() }); return; }
+    await navigator.clipboard.writeText(report());
+    $('status').textContent = 'Көшірілді. Енді хабарламаға қойып жіберіңіз.';
+  } catch (e) {
+    if (e.name !== 'AbortError') download();
+  }
+};
+
+const first = WORDS.findIndex((_, n) => answers[n]?.code === undefined);
+go(Math.max(first, 0));
+</script>
+</body>
+</html>
